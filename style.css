@@ -1,0 +1,103 @@
+body { 
+    font-family: Tahoma, sans-serif; 
+    padding: 20px; 
+    background-color: #f4f4f4; 
+}
+.container { 
+    max-width: 900px; 
+    margin: 0 auto; 
+    background-color: #fff; 
+    padding: 25px; 
+    border-radius: 10px; 
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1); 
+}
+h1 { 
+    text-align: center; 
+    color: #333; 
+    margin-bottom: 25px; 
+}
+label { 
+    display: block; 
+    margin-top: 10px; 
+    font-weight: bold; 
+    color: #555; 
+}
+input, select { 
+    width: 100%; 
+    padding: 10px; 
+    margin-top: 5px; 
+    border: 1px solid #ddd; 
+    border-radius: 6px; 
+    box-sizing: border-box; 
+}
+button { 
+    background-color: #4CAF50; 
+    color: white; 
+    padding: 12px 15px; 
+    border: none; 
+    border-radius: 6px; 
+    cursor: pointer; 
+    margin-top: 20px; 
+    width: 100%; 
+    font-size: 16px; 
+    transition: background-color 0.3s; 
+}
+button:hover { 
+    background-color: #45a049; 
+}
+.download-button { 
+    background-color: #3B82F6 !important; 
+}
+.download-button:hover { 
+    background-color: #2563EB !important; 
+}
+#message { 
+    margin-top: 15px; 
+    padding: 10px; 
+    border-radius: 6px; 
+    text-align: center; 
+    display: none; 
+}
+.success { 
+    background-color: #d4edda; 
+    color: #155724; 
+    border: 1px solid #c3e6cb; 
+}
+.error { 
+    background-color: #f8d7da; 
+    color: #721c24; 
+    border: 1px solid #f5c6cb; 
+}
+
+/* สไตล์ตาราง */
+#recordsTable { 
+    width: 100%; 
+    border-collapse: collapse; 
+    margin-top: 30px; 
+}
+#recordsTable th, #recordsTable td { 
+    border: 1px solid #ddd; 
+    padding: 10px; 
+    text-align: left; 
+}
+#recordsTable th { 
+    background-color: #f0f0f0; 
+    color: #333; 
+}
+.income { 
+    color: #008000; 
+}
+.expense { 
+    color: #CC0000; 
+}
+.balance { 
+    font-weight: bold; 
+}
+.summary { 
+    margin-top: 20px; 
+    font-size: 1.1em; 
+    font-weight: bold; 
+}
+.summary span { 
+    float: right; 
+}

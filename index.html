@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เว็บแอปพลิเคชันบัญชี</title>
+    <link rel="stylesheet" href="style.css"> 
+    </head>
+<body>
+    <div class="container">
+        <h1>💰 บันทึกรายการธุรกรรม</h1>
+        <form id="transactionForm">
+            <label for="date">วันที่:</label>
+            <input type="date" id="date" name="date" required value="2025-12-01">
+
+            <label for="type">ประเภท:</label>
+            <select id="type" name="type" required>
+                <option value="">-- เลือกประเภทหลัก --</option>
+                <option value="Income">รายรับ</option>
+                <option value="Expense">รายจ่าย</option>
+            </select>
+
+            <div id="category-container"></div>
+
+            <label for="description">รายการ:</label>
+            <input type="text" id="description" name="description" required>
+
+            <label for="amount">จำนวนเงิน:</label>
+            <input type="number" id="amount" name="amount" required min="0.01" step="0.01">
+
+            <label for="note">หมายเหตุ:</label>
+            <input type="text" id="note" name="note">
+
+            <button type="submit">บันทึกข้อมูล</button>
+
+            <a href="/download-excel" download="Records.xlsx" style="text-decoration: none;">
+                <button type="button" class="download-button" style="margin-top: 10px;">
+                    ⬇️ ดาวน์โหลดไฟล์ Excel (.xlsx)
+                </button>
+            </a>
+            
+        </form>
+        <div id="message"></div>
+        
+        <div id="summary-section">
+            <h3>สรุปยอดบัญชี</h3>
+            <div class="summary-box">
+                <p>💰 **รายรับรวม:** <span id="total-income">0.00</span> บาท</p>
+                <p>💸 **รายจ่ายรวม:** <span id="total-expense">0.00</span> บาท</p>
+                <p>📈 **ยอดคงเหลือสุดท้าย:** <span id="net-balance" class="balance">0.00</span> บาท</p>
+            </div>
+        </div>
+        
+        <h2>รายการธุรกรรมทั้งหมด</h2>
+        <div id="recordsList">
+            </div>
+        
+    </div>
+
+    <script>
+        // กำหนดรายการย่อยที่คุณต้องการ (ตัวอย่าง)
+        const CATEGORIES = {
+            Income: ['ยอดยกมา', 'เงินทดลองจาก...', 'เงินปันผล', 'เงินเดือน', 'อื่นๆ'],
+            Expense: ['ค่าสินค้า', 'ค่าบริการ', 'ค่าแรง', 'จ่ายคืน', 'ค่าเดินทาง', 'ค่าวัสดุ', 'อื่นๆ']
+        };
+
+        // ฟังก์ชันสำหรับสร้างและแสดง dropdown หมวดหมู่ย่อย
+        function displayCategoryDropdown(type) {
+            const container = document.getElementById('category-container');
+            container.innerHTML = ''; 
+
+            if (type && CATEGORIES[type]) {
+                const label = document.createElement('label');
+                label.setAttribute('for', 'category');
+                label.textContent = 'หมวดหมู่ย่อย:';
+                
+                const select = document.createElement('select');
+                select.setAttribute('id', 'category');
+                select.setAttribute('name', 'category');
+                select.setAttribute('required', 'true');
+                
+                let optionsHtml = '<option value="">-- เลือกรหัสบัญชี --</option>';
+                
+                CATEGORIES[type].forEach(cat => {
+                    optionsHtml += `<option value="${cat}">${cat}</option>`;
+                });
+                
+                select.innerHTML = optionsHtml;
+                container.appendChild(label);
+                container.appendChild(select);
+            }
+        }
+        
+        // ฟังก์ชันสำหรับดึงและแสดงยอดสรุป - NEW
+        async function fetchSummary() {
+            try {
+                const response = await fetch('/summary');
+                const summary = await response.json();
+                
+                // ฟังก์ชันสำหรับจัดรูปแบบตัวเลขให้มีเครื่องหมายจุลภาคและทศนิยม 2 ตำแหน่ง
+                const formatter = new Intl.NumberFormat('th-TH', { 
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+
+                document.getElementById('total-income').innerText = formatter.format(summary.totalIncome);
+                document.getElementById('total-expense').innerText = formatter.format(summary.totalExpense);
+                
+                const netBalanceElement = document.getElementById('net-balance');
+                // ใช้ lastBalance คือยอดคงเหลือสะสมล่าสุด
+                netBalanceElement.innerText = formatter.format(summary.lastBalance); 
+                
+                // กำหนดสีตามยอดคงเหลือ
+                netBalanceElement.className = summary.lastBalance >= 0 ? 'income balance' : 'expense balance';
+                
+            } catch (error) {
+                console.error('Error fetching summary:', error);
+                document.getElementById('summary-section').querySelector('h3').innerText = 'สรุปยอดบัญชี (โหลดล้มเหลว)';
+            }
+        }
+        
+        // ฟังก์ชันสำหรับดึงและแสดงรายการธุรกรรมทั้งหมด
+        async function fetchRecords() {
+            const recordsListDiv = document.getElementById('recordsList');
+            recordsListDiv.innerHTML = '<p>กำลังโหลดข้อมูล...</p>';
+
+            try {
+                const response = await fetch('/transactions'); 
+                const records = await response.json();
+
+                if (records.length === 0) {
+                    recordsListDiv.innerHTML = '<p>ยังไม่มีรายการธุรกรรม</p>';
+                    return;
+                }
+
+                let html = '<table id="recordsTable"><thead><tr><th>วันที่</th><th>รายการ</th><th>หมวดหมู่ย่อย</th><th>รายรับ</th><th>รายจ่าย</th><th>คงเหลือ</th><th>หมายเหตุ</th></tr></thead><tbody>';
+                
+                let cumulativeBalance = 0; 
+
+                records.forEach(record => {
+                    const income = parseFloat(record['รายรับ'] || 0);
+                    const expense = parseFloat(record['รายจ่าย'] || 0);
+                    
+                    // ใช้ค่าคงเหลือที่คำนวณจาก Server
+                    cumulativeBalance = parseFloat(record['คงเหลือ'] || 0); 
+                    
+                    const incomeClass = income > 0 ? 'income' : '';
+                    const expenseClass = expense > 0 ? 'expense' : '';
+                    const balanceClass = cumulativeBalance >= 0 ? 'income balance' : 'expense balance';
+
+                    html += `
+                        <tr>
+                            <td>${record['วันที่']}</td>
+                            <td>${record['รายการ']}</td>
+                            <td>${record['หมวดหมู่ย่อย'] || ''}</td>
+                            <td class="${incomeClass}">${income > 0 ? income.toFixed(2) : ''}</td>
+                            <td class="${expenseClass}">${expense > 0 ? expense.toFixed(2) : ''}</td>
+                            <td class="${balanceClass}">${cumulativeBalance.toFixed(2)}</td>
+                            <td>${record['หมายเหตุ'] || ''}</td>
+                        </tr>
+                    `;
+                });
+
+                html += '</tbody></table>';
+                
+                // ลบส่วนนี้ออก เพราะเราย้ายการแสดงผลสรุปไปที่ fetchSummary() แล้ว
+                // html += `<div class="summary">ยอดคงเหลือสุทธิ: <span style="color: ${cumulativeBalance >= 0 ? 'green' : 'red'};">${cumulativeBalance.toFixed(2)} บาท</span></div>`;
+
+                recordsListDiv.innerHTML = html;
+
+            } catch (error) {
+                console.error('Error fetching records:', error);
+                recordsListDiv.innerHTML = '<p class="error">ไม่สามารถโหลดรายการธุรกรรมได้</p>';
+            }
+        }
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // เมื่อมีการเปลี่ยนแปลงใน Dropdown ประเภทหลัก
+            document.getElementById('type').addEventListener('change', (event) => {
+                displayCategoryDropdown(event.target.value);
+            });
+
+            fetchRecords(); 
+            fetchSummary(); // <-- โหลดสรุปยอดเมื่อเปิดหน้าเว็บ
+
+            document.getElementById('transactionForm').addEventListener('submit', async function(event) {
+                event.preventDefault(); 
+                
+                const form = event.target;
+                const formData = {
+                    date: form.date.value,
+                    type: form.type.value,
+                    description: form.description.value,
+                    amount: form.amount.value,
+                    note: form.note.value,
+                    // ดึงค่าหมวดหมู่ย่อยจาก dropdown ที่ถูกสร้างขึ้นมา
+                    category: form.category ? form.category.value : form.type.value 
+                };
+
+                const messageDiv = document.getElementById('message');
+                
+                try {
+                    const response = await fetch('/save-transaction', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+
+                    const result = await response.json();
+                    
+                    messageDiv.style.display = 'block';
+                    if (result.success) {
+                        messageDiv.className = 'success';
+                        messageDiv.textContent = 'บันทึกรายการสำเร็จ! ข้อมูลถูกบันทึกใน records.xlsx แล้ว';
+                        form.reset(); 
+                        displayCategoryDropdown(''); // ล้าง dropdown หมวดหมู่ย่อย
+                        fetchRecords(); 
+                        fetchSummary(); // <-- อัปเดตสรุปยอดหลังบันทึก
+                    } else {
+                        messageDiv.className = 'error';
+                        messageDiv.textContent = 'เกิดข้อผิดพลาดในการบันทึก: ' + result.message;
+                    }
+                } catch (error) {
+                    console.error('Fetch error:', error);
+                    messageDiv.style.display = 'block';
+                    messageDiv.className = 'error';
+                    messageDiv.textContent = 'เกิดข้อผิดพลาดในการเชื่อมต่อกับ Server.';
+                }
+            });
+        });
+
+    </script>
+</body>
+</html>
